@@ -55,6 +55,24 @@
 
     input[type="text"]::placeholder { color: #6b7280; }
 
+    select {
+      padding: 10px 8px;
+      font-size: 1rem;
+      background: #12151a;
+      color: #e4e7eb;
+      border: 1px solid #2f343d;
+      border-radius: 8px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    li select {
+      padding: 4px 6px;
+      font-size: 0.85rem;
+      flex-shrink: 0;
+    }
+
+    select:focus,
     input[type="text"]:focus {
       border-color: #3b82f6;
       box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
@@ -136,6 +154,9 @@
 
     <form id="todo-form">
       <input type="text" id="todo-input" placeholder="Co je potřeba udělat?" autocomplete="off" required>
+      <select id="todo-person" required aria-label="Zodpovědná osoba">
+        <option value="" disabled selected>Kdo?</option>
+      </select>
       <button type="submit" class="add-btn">Přidat</button>
     </form>
 
@@ -146,8 +167,21 @@
 
   <script>
     const STORAGE_KEY = 'todos';
+    const PEOPLE = ['Ferda', 'Jarda', 'Mirek'];
     const form = document.getElementById('todo-form');
     const input = document.getElementById('todo-input');
+    const personSelect = document.getElementById('todo-person');
+
+    function fillPeople(select) {
+      PEOPLE.forEach(name => {
+        const option = document.createElement('option');
+        option.value = name;
+        option.textContent = name;
+        select.appendChild(option);
+      });
+    }
+
+    fillPeople(personSelect);
     const list = document.getElementById('todo-list');
     const empty = document.getElementById('empty');
     const footer = document.getElementById('footer');
@@ -183,13 +217,23 @@
         const text = document.createElement('span');
         text.textContent = todo.text;
 
+        const person = document.createElement('select');
+        person.setAttribute('aria-label', 'Zodpovědná osoba');
+        const unassigned = document.createElement('option');
+        unassigned.value = '';
+        unassigned.textContent = 'Nepřiřazeno';
+        person.appendChild(unassigned);
+        fillPeople(person);
+        person.value = PEOPLE.includes(todo.person) ? todo.person : '';
+        person.addEventListener('change', () => assign(todo.id, person.value));
+
         const del = document.createElement('button');
         del.className = 'delete-btn';
         del.textContent = '✕';
         del.title = 'Smazat';
         del.addEventListener('click', () => remove(todo.id));
 
-        li.append(checkbox, text, del);
+        li.append(checkbox, text, person, del);
         list.appendChild(li);
       });
 
@@ -198,8 +242,15 @@
       footer.textContent = todos.length ? `Zbývá: ${remaining} z ${todos.length}` : '';
     }
 
-    function add(text) {
-      todos.push({ id: Date.now(), text, done: false });
+    function add(text, person) {
+      todos.push({ id: Date.now(), text, done: false, person });
+      save();
+      render();
+    }
+
+    function assign(id, person) {
+      const todo = todos.find(t => t.id === id);
+      if (todo) todo.person = person;
       save();
       render();
     }
@@ -220,8 +271,9 @@
     form.addEventListener('submit', e => {
       e.preventDefault();
       const text = input.value.trim();
-      if (!text) return;
-      add(text);
+      const person = personSelect.value;
+      if (!text || !person) return;
+      add(text, person);
       input.value = '';
       input.focus();
     });
